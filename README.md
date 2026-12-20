@@ -19,6 +19,7 @@ Ledger app for Haji Zakir Beef Shop: goods, scrap, payments, weekly closing and 
 
 - `src/lib/hisab.ts`: every balance calculation. Balances are never stored.
 - `src/components/app-gate.tsx`: login, shop setup and the current shop (`useShop`)
+- `src/lib/general-ledger.ts`: double-entry books for the whole shop, built from the same entries
 - `src/lib/ledger.tsx`: loads the whole ledger once and saves rows (`useLedger`)
 - `src/components/shell.tsx`: header, menu and the chosen day (`useDay`) around the pages in `src/app/`
 - `supabase/migrations/`: schema and row level security

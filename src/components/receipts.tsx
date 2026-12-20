@@ -12,7 +12,7 @@ import { Choice, DateBar, formKeys, Field, Message, Title } from "./ui";
 
 type Type = "payment" | "adjustment";
 type Editing = { type: "payment"; row: Payment } | { type: "adjustment"; row: Adjustment };
-const METHODS: { value: Method; label: string; ur: string }[] = [
+export const METHODS: { value: Method; label: string; ur: string }[] = [
   { value: "cash", label: "Cash", ur: "نقد" },
   { value: "bank", label: "Bank", ur: "بینک" },
   { value: "online", label: "Online", ur: "آن لائن" },
@@ -36,8 +36,8 @@ export function Receipts() {
     })),
     ...added.map((a) => ({
       id: a.id, name: name(a.party_id), amount: a.amount, at: a.created_at ?? "", table: "adjustments" as const,
-      cells: ["Balance mein jama", a.reason],
-      detail: ["Balance mein jama", a.reason].filter(Boolean).join(" · "),
+      cells: ["Purana baqaya", a.reason],
+      detail: ["Purana baqaya", a.reason].filter(Boolean).join(" · "),
     })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const total = sumMoney(todays.map((p) => p.amount));
@@ -122,10 +122,10 @@ function ReceiptForm({ date, editing, justSaved, onDone, onCancel }: {
 
   return (
     <form className="card space-y-4" onKeyDown={formKeys} onSubmit={(e) => { e.preventDefault(); void submit(false); }}>
-      {editing ? <h3 className="font-bold">{type === "payment" ? "Wasooli" : "Balance"} theek karein</h3> : (
+      {editing ? <h3 className="font-bold">{type === "payment" ? "Wasooli" : "Purana baqaya"} theek karein</h3> : (
         <Choice<Type>
           label="Kya likhna hai" value={type} onChange={setType}
-          options={[{ value: "payment", label: "Paise mile", ur: "وصولی" }, { value: "adjustment", label: "Balance mein jama", ur: "بقایا جمع" }]}
+          options={[{ value: "payment", label: "Paise mile", ur: "وصولی" }, { value: "adjustment", label: "Purana baqaya", ur: "پچھلا بقایا" }]}
         />
       )}
       <p className="text-sm text-muted">
@@ -142,7 +142,7 @@ function ReceiptForm({ date, editing, justSaved, onDone, onCancel }: {
       {error && <Message error>{error}</Message>}
       {justSaved && !editing && !error && !party.name && <Message>✓ Save ho gaya</Message>}
       <div className="flex gap-2">
-        <button className="btn min-h-14 flex-1 text-lg" disabled={busy}>{busy ? "Save ho raha hai…" : "Save karo"}</button>
+        <button className="btn min-h-12 flex-1 text-lg" disabled={busy}>{busy ? "Save ho raha hai…" : "Save karo"}</button>
         {editing && <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>}
       </div>
     </form>

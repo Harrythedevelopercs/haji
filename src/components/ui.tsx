@@ -39,7 +39,7 @@ export function Title({ children, ur, icon }: { children: ReactNode; ur: string;
   const Icon = PAGE_ICONS[icon];
   return (
     <h2 className="flex items-center gap-2 text-xl font-bold">
-      <Icon aria-hidden className="size-7 shrink-0 text-link" />
+      <Icon aria-hidden className="size-6 shrink-0 text-link" />
       <span>{children} · <Ur>{ur}</Ur></span>
     </h2>
   );
@@ -49,10 +49,15 @@ export const Logo = ({ className = "h-12" }: { className?: string }) => (
   <Image src="/logo.jpg" alt="" width={220} height={178} loading="eager" className={`w-auto shrink-0 rounded-lg bg-white p-1 ${className}`} />
 );
 
-/** Red when the party owes us, green when we hold their advance. */
-export function Money({ value, className = "" }: { value: number; className?: string }) {
-  const colour = value > 0 ? "text-owed" : value < 0 ? "text-advance" : "";
-  return <span className={`font-semibold tabular-nums ${colour} ${className}`}>{formatMoney(value)}</span>;
+/** A client's balance: red when they owe us, green and marked "Advance" (never a minus) when we hold their money. */
+export function Money({ value, plain }: { value: number; plain?: boolean }) {
+  const colour = plain ? "" : value > 0 ? "font-semibold text-owed" : value < 0 ? "font-semibold text-advance" : "font-semibold";
+  return (
+    <span className={`tabular-nums ${colour}`}>
+      {value < 0 && <><span className="text-xs font-normal max-sm:in-[td]:block">Advance</span>{" "}</>}
+      {formatMoney(Math.abs(value))}
+    </span>
+  );
 }
 
 export function Choice<T extends string>({ label, value, options, onChange }: {
@@ -69,9 +74,9 @@ export function Choice<T extends string>({ label, value, options, onChange }: {
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`min-h-12 flex-1 cursor-pointer rounded-lg border px-2 font-semibold ${o.value === value ? "border-brand bg-brand text-white" : "border-line bg-card"}`}
+          className={`min-h-11 flex-1 leading-tight cursor-pointer rounded-lg border px-2 font-semibold ${o.value === value ? "border-brand bg-brand text-white" : "border-line bg-card"}`}
         >
-          {o.label} <Ur className="block text-sm font-normal">{o.ur}</Ur>
+          {o.label} <Ur className="block text-xs font-normal">{o.ur}</Ur>
         </button>
       ))}
     </div>

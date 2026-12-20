@@ -50,9 +50,17 @@
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
   --font-sans: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  /* Grows with the screen: the first size is a phone, the last a desktop. */
+  --text-xs: 0.75rem;
+  --text-sm: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  --text-base: clamp(0.875rem, 0.84rem + 0.15vw, 0.9375rem);
+  --text-lg: clamp(0.9375rem, 0.89rem + 0.2vw, 1.0625rem);
+  --text-xl: clamp(1rem, 0.93rem + 0.35vw, 1.1875rem);
+  --text-2xl: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
 }
 
 body {
+  @apply text-base;
   background: var(--bg);
   color: var(--text);
 }
@@ -62,16 +70,30 @@ body {
   outline-offset: 2px;
 }
 
+/* Below 16px an iPhone zooms the page when a box is tapped. */
+@media (pointer: coarse) {
+  input, select, textarea { font-size: max(1rem, 16px) !important; }
+}
+
 @media print {
   :root { color-scheme: light; }
   body { background: #fff; }
   .bill { border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .bill tr { break-inside: avoid; }
+  .ledger thead th { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  /* A table footer repeats on every printed page; the grand total belongs on the last one only. */
+  .ledger tfoot { display: table-row-group; }
 }
 
 @layer components {
-  .card { @apply rounded-xl border border-line bg-card p-4; }
-  .field { @apply w-full rounded-lg border border-line bg-field px-3 py-2.5 text-base; }
+  .card { @apply rounded-md border border-line bg-card p-4; }
+  /* Ruled like a khata register. */
+  .ledger { @apply w-full border-collapse bg-card text-xs tabular-nums sm:text-sm; }
+  .ledger :is(th, td) { @apply border border-line px-1.5 py-1.5 sm:px-3; }
+  .ledger thead th { @apply bg-brand font-semibold text-white; }
+  .ledger tfoot td { @apply border-t-2 bg-bg font-bold; }
+  .ledger .n { @apply text-right whitespace-nowrap; }
+  .field { @apply w-full rounded-lg border border-line bg-field px-3 py-2 text-base; }
   .btn { @apply inline-flex items-center justify-center min-h-11 cursor-pointer rounded-lg bg-brand px-4 font-semibold text-white disabled:cursor-default disabled:opacity-60; }
   .btn-outline { @apply inline-flex items-center justify-center min-h-11 cursor-pointer rounded-lg border border-line px-4 font-semibold text-link disabled:opacity-60; }
 }

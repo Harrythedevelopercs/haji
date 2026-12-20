@@ -11,6 +11,7 @@ const COLUMNS: Record<TableName, string> = {
   entries: "id, party_id, item_id, kind, entry_date, weight, rate, created_at",
   payments: "id, party_id, payment_date, amount, method, note, created_at",
   adjustments: "id, party_id, adjustment_date, amount, reason, created_at",
+  cashbook: "id, type, entry_date, category, amount, method, note, created_at",
 };
 const PAGE = 1000;
 const FIRST_ID = "00000000-0000-0000-0000-000000000000";
@@ -18,7 +19,10 @@ const FIRST_ID = "00000000-0000-0000-0000-000000000000";
 // Counts saves, so a slow reload cannot overwrite something saved after it began.
 let changes = 0;
 
-type Data = { [T in TableName]: Tables[T][] };
+type Data = { [T in TableName]: Tables[T][] } & {
+  /** False until 0003_cashbook.sql has been run; everything else still works. */
+  cashbookReady: boolean;
+};
 
 async function fetchTable<T extends TableName>(table: T, shopId: string): Promise<Tables[T][]> {
   const rows: Tables[T][] = [];
@@ -41,15 +45,19 @@ async function fetchTable<T extends TableName>(table: T, shopId: string): Promis
 }
 
 async function fetchAll(shopId: string): Promise<Data> {
-  const [entries, payments, adjustments] = await Promise.all([
+  const [entries, payments, adjustments, cashbook] = await Promise.all([
     fetchTable("entries", shopId),
     fetchTable("payments", shopId),
     fetchTable("adjustments", shopId),
+    fetchTable("cashbook", shopId).catch((e) => {
+      if (e?.code === "PGRST205") return null;
+      throw e;
+    }),
   ]);
   // Loaded last, so every entry above finds its client even if that client was added a moment ago.
   const [parties, items] = await Promise.all([fetchTable("parties", shopId), fetchTable("items", shopId)]);
   parties.sort((a, b) => a.name.localeCompare(b.name));
-  return { parties, items, entries, payments, adjustments };
+  return { parties, items, entries, payments, adjustments, cashbook: cashbook ?? [], cashbookReady: cashbook !== null };
 }
 
 /** Works on plain http too, where crypto.randomUUID is missing (testing from a phone). */

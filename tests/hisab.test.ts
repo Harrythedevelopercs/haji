@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, formatWeight, lineAmount, monthOf, parseNumber, statement, totals, weekOf } from "@/lib/hisab";
+import { addDays, formatMoney, formatWeight, lineAmount, monthOf, parseNumber, statement, totals, weekOf } from "@/lib/hisab";
 
 const ledger = {
   opening_balance: 1000,
@@ -59,4 +59,7 @@ it("keeps decimals in weights", () => expect(formatWeight(12.5)).toBe("12.5"));
 it("finds the last day of a month", () => {
   expect(monthOf("2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
   expect(monthOf("2026-12-31").to).toBe("2026-12-31");
+});
+it("shows paisa with two digits, whole rupees without", () => {
+  expect([127152.2, 1250, -0.5, 0].map(formatMoney)).toEqual(["127,152.20", "1,250", "-0.50", "0"]);
 });

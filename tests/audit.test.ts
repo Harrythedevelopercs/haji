@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
-import { addDays, fullPeriod, lineAmount, monthOf, statement, sumMoney, sumWeight, totals, weekOf, type PartyLedger } from "@/lib/hisab";
+import { addDays, fullPeriod, ledgerLines, lineAmount, monthOf, statement, sumMoney, sumWeight, totals, weekOf, type PartyLedger } from "@/lib/hisab";
 
 // Repeatable random numbers, so a failure can be reproduced.
 function random(seed: number) {
@@ -161,5 +161,34 @@ describe("against Postgres", () => {
     const gone = (await db.query<{ id: string }>("insert into parties (shop_id, name) values ($1, 'Gone') returning id", [shop])).rows[0].id;
     await db.query("update parties set deleted_at = now() where id = $1", [gone]);
     await expect(db.query("insert into payments (shop_id, party_id, payment_date, amount) values ($1, $2, '2026-12-20', 5)", [shop, gone])).rejects.toThrow(/deleted/);
+  });
+});
+
+describe("client ledger (khata)", () => {
+  it("runs from the previous balance to the closing balance, and agrees with the bill", () => {
+    const r = random(6);
+    for (let i = 0; i < 200; i++) {
+      const p = makeLedger(r, true);
+      const id = () => ({ id: String(r()), party_id: "c", created_at: String(r()) });
+      const book = {
+        ...p,
+        entries: p.entries.map((e, n) => ({ ...e, ...id(), item_id: null, kind: "maal" as const, weight: n % 9 ? e.weight : -e.weight })),
+        payments: p.payments.map((x) => ({ ...x, ...id(), method: "cash" as const, note: "" })),
+        adjustments: p.adjustments.map((a) => ({ ...a, ...id(), reason: "" })),
+      };
+      const { from, to } = monthOf("2026-11-15");
+      const khata = ledgerLines(book, from, to);
+      const s = statement(book, from, to);
+      expect(khata.opening).toBe(s.previous);
+      expect(khata.closing).toBe(s.net);
+      expect(sumMoney([khata.opening, khata.debit, -khata.credit])).toBe(khata.closing);
+      let balance = khata.opening;
+      for (const l of khata.lines) {
+        balance = sumMoney([balance, l.debit, -l.credit]);
+        expect(l.balance).toBe(balance);
+        expect(l.debit * l.credit).toBe(0);
+      }
+      expect(khata.lines.map((l) => l.date)).toEqual(khata.lines.map((l) => l.date).sort());
+    }
   });
 });

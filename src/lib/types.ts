@@ -52,11 +52,24 @@ export type Adjustment = {
   created_at?: string;
 };
 
+export type CashType = "expense" | "drawing" | "capital";
+export type CashEntry = {
+  id: string;
+  type: CashType;
+  entry_date: string;
+  category: string;
+  amount: number;
+  method: Method;
+  note: string;
+  created_at?: string;
+};
+
 export type Tables = {
   parties: Party;
   items: Item;
   entries: Entry;
   payments: Payment;
   adjustments: Adjustment;
+  cashbook: CashEntry;
 };
 export type TableName = keyof Tables;

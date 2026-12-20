@@ -8,12 +8,13 @@ import type { Entry, Kind } from "@/lib/types";
 import { useShop } from "./app-gate";
 import { useDay } from "./shell";
 import { usePartyField } from "./party-field";
-import { DateBar, formKeys, Field, Message, Title } from "./ui";
+import { Choice, DateBar, formKeys, Field, Message, Title } from "./ui";
 import { DayList } from "./day-list";
 
 const MAX_ROWS = 300;
 
-export function Goods({ kind }: { kind: Kind }) {
+export function Goods() {
+  const [kind, setKind] = useState<Kind>("maal");
   const { date, setDate } = useDay();
   const { shop } = useShop();
   const { entries, items, parties, payments } = useLedger();
@@ -25,7 +26,7 @@ export function Goods({ kind }: { kind: Kind }) {
   const found = new Set(parties.filter((p) => p.name.toLowerCase().includes(q) || p.name_ur.includes(q)).map((p) => p.id));
   // Searching shows a party's whole history; otherwise only the chosen day.
   const matches = entries
-    .filter((e) => e.kind === kind && (q ? found.has(e.party_id) : e.entry_date === date))
+    .filter((e) => (q ? found.has(e.party_id) : e.entry_date === date))
     .sort((a, b) => b.entry_date.localeCompare(a.entry_date) || (b.created_at ?? "").localeCompare(a.created_at ?? ""));
   const rows = matches.slice(0, MAX_ROWS);
   const received = sumMoney(payments.filter((p) => p.payment_date === date).map((p) => p.amount));
@@ -34,11 +35,12 @@ export function Goods({ kind }: { kind: Kind }) {
 
   return (
     <div className="space-y-4">
-      <Title icon={kind} ur={kind === "maal" ? "روز کا مال" : "روز کا کچرا"}>{kind === "maal" ? "Daily Items" : "Daily Spending"}</Title>
+      <Title icon="maal" ur="روز کا مال">Daily Items</Title>
       <DateBar date={date} week={weekOf(date, shop.week_start)} onChange={(d) => { setEditing(null); setDate(d); }} />
       <GoodsForm
         key={editing?.id ?? `new-${saved}`}
         kind={kind}
+        onKind={setKind}
         date={date}
         entry={editing}
         justSaved={saved > 0}
@@ -53,17 +55,17 @@ export function Goods({ kind }: { kind: Kind }) {
         columns={[
           { label: "Tareekh", ur: "تاریخ" },
           { label: "Item", ur: "آئٹم" },
-          { label: "Wazan", ur: "وزن", number: true, total: `${formatWeight(weight)} kg` },
-          { label: "Rate", ur: "ریٹ", number: true },
+          { label: "Wazan", ur: "وزن", number: true, phone: true, total: formatWeight(weight) },
+          { label: "Rate", ur: "ریٹ", number: true, phone: true },
         ]}
         rows={rows.map((e) => {
-          const item = items.find((i) => i.id === e.item_id)?.name ?? "";
+          const item = [e.kind === "kachra" && "Kachra", items.find((i) => i.id === e.item_id)?.name].filter(Boolean).join(" · ");
           const day = formatDate(e.entry_date);
           return {
             id: e.id,
             name: name(e.party_id),
             cells: [day, item, formatWeight(e.weight), formatMoney(e.rate)],
-            detail: [q && day, item, `${formatWeight(e.weight)} kg × ${formatMoney(e.rate)}`].filter(Boolean).join(" · "),
+            detail: [q && day, item].filter(Boolean).join(" · "),
             amount: lineAmount(e.weight, e.rate),
           };
         })}
@@ -81,8 +83,9 @@ export function Goods({ kind }: { kind: Kind }) {
   );
 }
 
-function GoodsForm({ kind, date, entry, justSaved, onDone, onCancel }: {
+function GoodsForm({ kind: newKind, onKind, date, entry, justSaved, onDone, onCancel }: {
   kind: Kind;
+  onKind: (k: Kind) => void;
   date: string;
   entry: Entry | null;
   justSaved: boolean;
@@ -100,6 +103,8 @@ function GoodsForm({ kind, date, entry, justSaved, onDone, onCancel }: {
   const [day, setDay] = useState(entry?.entry_date);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [oldKind, setOldKind] = useState(entry?.kind);
+  const kind = oldKind ?? newKind;
   const kinds = items.filter((i) => i.kind === kind);
   const w = parseNumber(weight);
   const r = parseNumber(rate);
@@ -154,6 +159,10 @@ function GoodsForm({ kind, date, entry, justSaved, onDone, onCancel }: {
   return (
     <form className="card space-y-4" onKeyDown={formKeys} onSubmit={(e) => { e.preventDefault(); void submit(false); }}>
       {entry && <h3 className="font-bold">Entry theek karein</h3>}
+      <Choice<Kind>
+        label="Kya diya" value={kind} onChange={entry ? setOldKind : onKind}
+        options={[{ value: "maal", label: "Maal", ur: "مال" }, { value: "kachra", label: "Kachra", ur: "کچرا" }]}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
         {party.field}
         <Field label="Item" ur="آئٹم" name="item" autoComplete="off" options={kinds.map((i) => i.name)} value={item} onChange={(e) => setItem(e.target.value)} />
@@ -171,7 +180,7 @@ function GoodsForm({ kind, date, entry, justSaved, onDone, onCancel }: {
       {error && <Message error>{error}</Message>}
       {justSaved && !entry && !error && !party.name && <Message>✓ Save ho gaya</Message>}
       <div className="flex gap-2">
-        <button className="btn min-h-14 flex-1 text-lg" disabled={busy}>{busy ? "Save ho raha hai…" : "Save karo"}</button>
+        <button className="btn min-h-12 flex-1 text-lg" disabled={busy}>{busy ? "Save ho raha hai…" : "Save karo"}</button>
         {entry && <button type="button" className="btn-outline" onClick={onCancel}>Cancel</button>}
       </div>
     </form>

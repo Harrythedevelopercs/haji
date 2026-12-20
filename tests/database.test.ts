@@ -1,5 +1,5 @@
 // Runs the real migration in an in-memory Postgres, with a small stand-in for Supabase auth.
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
 import { lineAmount } from "@/lib/hisab";
@@ -30,7 +30,7 @@ beforeAll(async () => {
     alter default privileges in schema public grant all on tables to anon, authenticated;
     insert into auth.users values ('${OWNER}'), ('${MUNSHI}'), ('${STRANGER}');
   `);
-  await db.exec(readFileSync("supabase/migrations/0001_init.sql", "utf8"));
+  for (const f of readdirSync("supabase/migrations").sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, "utf8"));
   shop = (await as(OWNER, "select create_shop('Haji Zakir') id"))[0].id as string;
   otherShop = (await as(STRANGER, "select create_shop('Other') id"))[0].id as string;
   await db.query("insert into shop_members values ($1, $2, 'munshi')", [shop, MUNSHI]);
@@ -56,6 +56,16 @@ describe("access", () => {
       "insert into payments (shop_id, party_id, payment_date, amount) values ($1, $2, '2026-12-20', 5)", [otherShop, party],
     )).rejects.toThrow(/foreign key/);
     expect(await as(STRANGER, "update parties set name = 'Hack' returning id")).toHaveLength(0);
+  });
+  it("protects the cashbook the same way", async () => {
+    const add = "insert into cashbook (shop_id, type, entry_date, category, amount) values ($1, $2, '2026-12-20', $3, $4) returning id";
+    const [{ id }] = await as(MUNSHI, add, [shop, "expense", "Bijli", 500]);
+    expect(await as(STRANGER, "select * from cashbook")).toHaveLength(0);
+    await expect(as(null, "select * from cashbook")).rejects.toThrow(/permission denied/);
+    await expect(as(STRANGER, add, [shop, "expense", "Hack", 5])).rejects.toThrow(/row-level security/);
+    await expect(as(MUNSHI, "update cashbook set deleted_at = now() where id = $1", [id])).rejects.toThrow(/Only the owner/);
+    await expect(as(OWNER, add, [shop, "expense", " ", 5])).rejects.toThrow(/check constraint/);
+    await expect(as(OWNER, add, [shop, "drawing", "", -5])).rejects.toThrow(/check constraint/);
   });
   it("does not let anyone promote themselves", async () => {
     await expect(as(MUNSHI, "update shop_members set role = 'owner'")).rejects.toThrow(/permission denied/);

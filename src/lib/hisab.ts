@@ -1,22 +1,22 @@
 // All ledger maths lives here. Pure functions, no database or React.
 
+import type { Adjustment, Entry, Payment } from "./types";
+
 export type Goods = { entry_date: string; weight: number; rate: number };
-export type Payment = { payment_date: string; amount: number };
-export type Adjustment = { adjustment_date: string; amount: number };
 export type PartyLedger = {
   opening_balance: number;
   opening_date: string;
   entries: Goods[];
-  payments: Payment[];
-  adjustments: Adjustment[];
+  payments: { payment_date: string; amount: number }[];
+  adjustments: { adjustment_date: string; amount: number }[];
 };
 
 // Half away from zero, the same as Postgres round().
 const roundAway = (x: number) => Math.sign(x) * Math.round(Math.abs(x));
-const toPaisa = (x: number) => roundAway(Number((x * 100).toPrecision(15)));
+export const toPaisa = (x: number) => roundAway(Number((x * 100).toPrecision(15)));
 
 /** weight (3 decimals) x rate (2 decimals), in paisa. */
-function lineInPaisa(weight: number, rate: number) {
+export function lineInPaisa(weight: number, rate: number) {
   const grams = roundAway(Number((weight * 1000).toPrecision(15)));
   return roundAway((grams * toPaisa(rate)) / 1000);
 }
@@ -112,7 +112,9 @@ export function parseNumber(text: string): number | null {
   return /^-?(\d+\.?\d*|\.\d+)$/.test(ascii) ? Number(ascii) : null;
 }
 
-export const formatMoney = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 2 });
+/** Whole rupees stay plain; anything with paisa always shows both digits. */
+export const formatMoney = (x: number) =>
+  x.toLocaleString("en-US", { minimumFractionDigits: toPaisa(x) % 100 ? 2 : 0, maximumFractionDigits: 2 });
 export const formatWeight = (x: number) => x.toLocaleString("en-US", { maximumFractionDigits: 3 });
 
 const DAYS = [
@@ -130,3 +132,36 @@ export function monthOf(date: string) {
 }
 
 export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export type LedgerLine = { date: string; debit: number; credit: number; balance: number } & (
+  | { type: "goods"; row: Entry }
+  | { type: "payment"; row: Payment }
+  | { type: "adjustment"; row: Adjustment }
+);
+
+/**
+ * A client's khata for from..to, oldest first, with the balance after every line.
+ * Debit (udhaar) raises what the client owes; credit (jama) lowers it.
+ * Returned goods and negative corrections therefore go on the credit side.
+ */
+export function ledgerLines(p: { opening_balance: number; opening_date: string; entries: Entry[]; payments: Payment[]; adjustments: Adjustment[] }, from: string, to: string) {
+  const opening = statement(p, from, to).previous;
+  const moves = [
+    ...p.entries.map((row) => ({ type: "goods" as const, row, date: row.entry_date, change: lineInPaisa(row.weight, row.rate) })),
+    ...p.adjustments.map((row) => ({ type: "adjustment" as const, row, date: row.adjustment_date, change: toPaisa(row.amount) })),
+    ...p.payments.map((row) => ({ type: "payment" as const, row, date: row.payment_date, change: -toPaisa(row.amount) })),
+  ]
+    .filter((m) => m.date >= from && m.date <= to)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.row.created_at ?? "").localeCompare(b.row.created_at ?? ""));
+
+  let balance = toPaisa(opening);
+  let debit = 0;
+  let credit = 0;
+  const lines = moves.map(({ change, ...m }) => {
+    balance += change;
+    if (change > 0) debit += change;
+    else credit -= change;
+    return { ...m, debit: Math.max(change, 0) / 100, credit: Math.max(-change, 0) / 100, balance: balance / 100 } as LedgerLine;
+  });
+  return { opening, lines, debit: debit / 100, credit: credit / 100, closing: balance / 100 };
+}

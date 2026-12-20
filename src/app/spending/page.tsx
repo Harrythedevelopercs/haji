@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { Goods } from "@/components/goods";
+import { Spending } from "@/components/spending";
 
 export const metadata: Metadata = { title: "Daily Spending" };
 
 export default function Page() {
-  return <Goods kind="kachra" />;
+  return <Spending />;
 }

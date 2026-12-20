@@ -11,7 +11,7 @@ export function errorText(e: { code?: string; message: string }) {
   switch (e.code) {
     case "PGRST202":
     case "PGRST205":
-      return "Database abhi tayyar nahi. Supabase SQL Editor mein 0001_init.sql chalayein.";
+      return "Database abhi tayyar nahi. Supabase SQL Editor mein supabase/migrations ki files tarteeb se chalayein.";
     case "invalid_credentials":
       return "Email ya password ghalat hai.";
     case "email_not_confirmed":

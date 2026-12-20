@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light dark;
+  --bg: #f5f1f1;
+  --card: #ffffff;
+  --text: #2a1414;
+  --muted: #6f5f5f;
+  --line: #e0d4d4;
+  --field: #fff8dc;
+  --owed: #b00000;
+  --advance: #2e7d32;
+  --brand: #b71c1c;
+  --link: #b71c1c;
+  --series-1: #257de0;
+  --series-2: #f47230;
+}
+
+[data-theme="blue"] { --brand: #1f3864; --link: #1f3864; }
+[data-theme="green"] { --brand: #1f7a4d; --link: #1f7a4d; }
+[data-theme="black"] { --brand: #222222; --link: #222222; }
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1212;
+    --card: #251a1a;
+    --text: #f3e8e8;
+    --muted: #b5a3a3;
+    --line: #4a3535;
+    --field: #382a2a;
+    --owed: #ff8080;
+    --advance: #72d58c;
+    --series-1: #338ced;
+    --series-2: #e76624;
+  }
+  :root, [data-theme] { --link: #ffb4b4; }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-field: var(--field);
+  --color-owed: var(--owed);
+  --color-advance: var(--advance);
+  --color-brand: var(--brand);
+  --color-link: var(--link);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+@media print {
+  :root { color-scheme: light; }
+  body { background: #fff; }
+  .bill { border: 0; border-radius: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .bill tr { break-inside: avoid; }
+}
+
+@layer components {
+  .card { @apply rounded-xl border border-line bg-card p-4; }
+  .field { @apply w-full rounded-lg border border-line bg-field px-3 py-2.5 text-base; }
+  .btn { @apply inline-flex items-center justify-center min-h-11 cursor-pointer rounded-lg bg-brand px-4 font-semibold text-white disabled:cursor-default disabled:opacity-60; }
+  .btn-outline { @apply inline-flex items-center justify-center min-h-11 cursor-pointer rounded-lg border border-line px-4 font-semibold text-link disabled:opacity-60; }
+}
